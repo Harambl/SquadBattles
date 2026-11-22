@@ -1,11 +1,13 @@
 package com.example.lab1.ui.preparation
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.lab1.network.Challenge
+import com.example.lab1.network.ChallengeType
 import com.example.lab1.network.ChallengesRepository
 import com.example.lab1.network.NetworkResult
 import com.example.lab1.utils.NameGenerator
@@ -31,7 +33,7 @@ class PreparationViewModel : ViewModel() {
     var enemyTeam by mutableStateOf<List<Pair<String, String>>>(emptyList())
         private set
 
-    var selectedEnemyIndex by mutableStateOf(-1)
+    var selectedEnemyIndex by mutableIntStateOf(-1)
         private set
 
     var selectedChallengeId by mutableStateOf<String?>(null)
@@ -53,13 +55,15 @@ class PreparationViewModel : ViewModel() {
 
     private val repository = ChallengesRepository()
 
-
-    init {
-        loadChallenges()
-    }
-
     fun switchMode(mode: BattleMode) {
-        currentMode = mode
+        if (currentMode != mode) {
+            currentMode = mode
+
+            enemyTeam = emptyList()
+            selectedEnemyIndex = -1
+            selectedChallengeId = null
+        }
+
         if (mode == BattleMode.NETWORK && cachedChallenges == null) {
             loadChallenges()
         }
@@ -83,7 +87,7 @@ class PreparationViewModel : ViewModel() {
     fun selectChallenge(challenge: Challenge) {
         selectedChallengeId = challenge.id
         val mappedTeam = challenge.members.map { member ->
-            val finalName = if (challenge.type == "boss" && !member.name.isNullOrBlank()) {
+            val finalName = if (challenge.type == ChallengeType.BOSS && !member.name.isNullOrBlank()) {
                 member.name
             } else {
                 when (member.heroClass) {
@@ -97,7 +101,6 @@ class PreparationViewModel : ViewModel() {
         }
 
         enemyTeam = mappedTeam
-        selectedEnemyIndex = -1
     }
 
     fun updateSlotType(index: Int, newType: String) {
@@ -132,7 +135,6 @@ class PreparationViewModel : ViewModel() {
     fun selectPresetTeam(index: Int) {
         if (index in presetTeams.indices) {
             selectedEnemyIndex = index
-            selectedChallengeId = null
             enemyTeam = presetTeams[index].members
         }
     }

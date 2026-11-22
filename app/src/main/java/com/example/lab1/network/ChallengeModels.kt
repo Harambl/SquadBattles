@@ -1,6 +1,16 @@
 package com.example.lab1.network
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ChallengeType {
+    @SerialName("regular")
+    REGULAR,
+
+    @SerialName("boss")
+    BOSS
+}
 
 @Serializable
 data class ChallengesResponse(
@@ -11,7 +21,7 @@ data class ChallengesResponse(
 data class Challenge(
     val id: String,
     val name: String,
-    val type: String, // "regular" или "boss"
+    val type: ChallengeType,
     val description: String,
     val members: List<ChallengeMember>
 )

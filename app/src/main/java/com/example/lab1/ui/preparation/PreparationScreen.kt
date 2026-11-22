@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lab1.network.Challenge
+import com.example.lab1.network.ChallengeType
 import com.example.lab1.network.NetworkResult
 import com.example.lab1.ui.states.PreparationUiState
 import com.example.lab1.ui.states.TeamConfig
@@ -294,7 +295,7 @@ private fun NetworkChallengesContent(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (challenge.type == "boss") {
+                                    if (challenge.type == ChallengeType.BOSS) {
                                         Text("👑", style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (isSelected) {
@@ -314,10 +315,8 @@ private fun NetworkChallengesContent(
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )
                             challenge.members.forEach { member ->
-                                Text(
-                                    "  • ${member.heroClass} ${if (challenge.type == "boss") "(${member.name})" else "(Случайное имя)"}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Text("  • ${member.heroClass} ${if (challenge.type == ChallengeType.BOSS) "(${member.name})" else "(Случайное имя)"}",
+                                    style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

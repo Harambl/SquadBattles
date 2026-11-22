@@ -13,9 +13,7 @@ fun BattleRoute(
     val viewModel: BattleViewModel = viewModel()
 
     LaunchedEffect(playerTeam, enemyTeam) {
-        if (viewModel.state.team1.isEmpty()) {
-            viewModel.startBattle(playerTeam, enemyTeam)
-        }
+        viewModel.startBattle(playerTeam, enemyTeam)
     }
 
     BattleScreen(

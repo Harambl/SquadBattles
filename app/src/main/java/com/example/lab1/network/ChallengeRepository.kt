@@ -8,6 +8,7 @@ import retrofit2.Retrofit
 import retrofit2.http.GET
 import java.io.IOException
 import kotlinx.coroutines.delay
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 interface ChallengesApiService {
@@ -49,6 +50,9 @@ class ChallengesRepository {
             } catch (e: HttpException) {
                 return NetworkResult.Error("Ошибка сервера: ${e.code()}", isRetryable = true)
             } catch (e: Exception) {
+
+                if (e is CancellationException) throw e
+
                 return NetworkResult.Error("Неизвестная ошибка: ${e.message}", isRetryable = false)
             }
         }
