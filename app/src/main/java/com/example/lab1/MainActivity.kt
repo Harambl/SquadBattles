@@ -18,17 +18,19 @@ import com.example.lab1.navigation.toEntries
 import com.example.lab1.ui.battle.BattleRoute
 import com.example.lab1.ui.preparation.PreparationRoute
 import com.example.lab1.ui.welcome.WelcomeRoute
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { App() }
+        setContent { App_screen() }
     }
 }
 
 @Composable
-fun App() {
+fun App_screen() {
     val navigationState = rememberNavigationState(
         startRoute = WelcomeKey,
         topLevelRoutes = setOf(WelcomeKey)

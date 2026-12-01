@@ -47,7 +47,9 @@ fun PreparationScreen(
     onPresetSelect: (Int) -> Unit,
     onChallengeSelect: (Challenge) -> Unit,
     onNetworkRetry: () -> Unit,
-    onStartBattle: () -> Unit
+    onStartBattle: () -> Unit,
+    onSyncClick: () -> Unit,
+    onToggleTestMode: () -> Unit
 ) {
     Scaffold { paddingValues ->
         Column(
@@ -61,6 +63,17 @@ fun PreparationScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
+            Spacer(Modifier.height(12.dp))
+
+            SyncStatusIndicator(
+                isSyncing = state.isSyncing,
+                lastUpdatedText = state.lastUpdatedText,
+                syncError = state.syncError,
+                isTestMode = state.isTestMode,
+                onSyncClick = onSyncClick,
+                onToggleTestMode = onToggleTestMode
+            )
+
             Spacer(Modifier.height(12.dp))
 
             Text(
@@ -178,8 +191,7 @@ private fun LocalPresetsContent(
 ) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(presetTeams) { index, preset ->
             val isSelected = index == selectedEnemyIndex
@@ -240,8 +252,7 @@ private fun NetworkChallengesContent(
         }
         is NetworkResult.Loading -> {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -252,8 +263,7 @@ private fun NetworkChallengesContent(
         }
         is NetworkResult.Error -> {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -271,8 +281,7 @@ private fun NetworkChallengesContent(
         is NetworkResult.Success -> {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(state.data) { challenge ->
                     val isSelected = challenge.id == selectedChallengeId
@@ -315,8 +324,10 @@ private fun NetworkChallengesContent(
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )
                             challenge.members.forEach { member ->
-                                Text("  • ${member.heroClass} ${if (challenge.type == ChallengeType.BOSS) "(${member.name})" else "(Случайное имя)"}",
-                                    style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "  • ${member.heroClass} ${if (challenge.type == ChallengeType.BOSS) "(${member.name})" else "(Случайное имя)"}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }

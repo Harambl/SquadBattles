@@ -5,13 +5,17 @@ import com.example.lab1.network.NetworkResult
 import com.example.lab1.ui.preparation.BattleMode
 
 data class PreparationUiState(
-    val playerSlots: List<HeroSlot>,
-    val currentMode: BattleMode,
-    val challengesState: NetworkResult<List<Challenge>>,
-    val presetTeams: List<TeamConfig>,
-    val selectedEnemyIndex: Int,
-    val selectedChallengeId: String?,
-    val canStartBattle: Boolean
+    val playerSlots: List<HeroSlot> = emptyList(),
+    val presetTeams: List<TeamConfig> = emptyList(),
+    val challengesState: NetworkResult<List<Challenge>> = NetworkResult.Idle,
+    val currentMode: BattleMode = BattleMode.LOCAL,
+    val selectedEnemyIndex: Int = -1,
+    val selectedChallengeId: String? = null,
+    val canStartBattle: Boolean = false,
+    val isSyncing: Boolean = false,
+    val lastUpdatedText: String = "Никогда",
+    val syncError: String? = null,
+    val isTestMode: Boolean = false
 )
 
 data class HeroSlot(val type: String, val name: String)
