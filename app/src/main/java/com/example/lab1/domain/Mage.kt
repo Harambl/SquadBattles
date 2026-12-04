@@ -1,6 +1,6 @@
 package com.example.lab1.domain
 
-class Mage(name: String) : Person(name, 80) {
+class Mage(name: String?) : Person(name, 80) {
     var countSpec = 0
 
     override fun attack(target: Person) = applyDamage(target, 27)

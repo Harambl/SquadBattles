@@ -4,7 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TeamMember(val type: String, val name: String)
+data class TeamMember(val type: String, val name: String?)
 
 @Serializable
 data object WelcomeKey : NavKey

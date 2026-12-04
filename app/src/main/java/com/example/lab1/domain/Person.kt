@@ -1,6 +1,6 @@
 package com.example.lab1.domain
 
-abstract class Person(val name: String, val maxHealth: Int) {
+abstract class Person(val name: String?, val maxHealth: Int) {
     var health: Int = maxHealth
     var isDefended: Boolean = false
     var isInvulnerable: Boolean = false

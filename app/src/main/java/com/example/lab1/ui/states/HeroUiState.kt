@@ -1,7 +1,7 @@
 package com.example.lab1.ui.states
 
 data class HeroUiState(
-    val name: String,
+    val name: String?,
     val maxHealth: Int,
     val health: Int,
     val isDefended: Boolean,

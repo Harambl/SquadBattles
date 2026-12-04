@@ -5,9 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.lab1.data.ChallengeWithMembers
+import com.example.lab1.data.PlayerTeamEntity
+import com.example.lab1.data.SavedEnemyTeamEntity
 import com.example.lab1.network.NetworkResult
 import com.example.lab1.network.NetworkTestSettings
-import com.example.lab1.network.ChallengesRepository
+import com.example.lab1.network.ChallengeRepository
 import com.example.lab1.network.Challenge
 import com.example.lab1.network.ChallengeType
 import com.example.lab1.ui.states.HeroSlot
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -30,12 +34,13 @@ import javax.inject.Inject
 
 enum class BattleMode {
     LOCAL,
-    NETWORK
+    NETWORK,
+    FAVORITES
 }
 
 @HiltViewModel
 class PreparationViewModel @Inject constructor(
-    private val repository: ChallengesRepository,
+    private val repository: ChallengeRepository,
     private val testSettings: NetworkTestSettings
 ) : ViewModel() {
 
@@ -48,7 +53,7 @@ class PreparationViewModel @Inject constructor(
     )
         private set
 
-    var enemyTeam by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var enemyTeam by mutableStateOf<List<Pair<String, String?>>>(emptyList())
         private set
 
     var selectedEnemyIndex by mutableStateOf(-1)
@@ -61,7 +66,7 @@ class PreparationViewModel @Inject constructor(
         private set
 
     val presetTeams = listOf(
-        TeamConfig("Случайный", NameGenerator.generateTeam(3)),
+        TeamConfig("Сбалансированный", NameGenerator.generateTeam(3)),
         TeamConfig("Отряд Лучников", List(3) { "Archer" to NameGenerator.generateArcherName() }),
         TeamConfig("Отряд Воинов", List(3) { "Warrior" to NameGenerator.generateWarriorName() }),
         TeamConfig("Отряд Магов", List(3) { "Mage" to NameGenerator.generateMageName() })
@@ -72,40 +77,7 @@ class PreparationViewModel @Inject constructor(
 
     val testModeSettings = testSettings
 
-    fun showTestModeDialog() {
-        showTestModeDialog = true
-    }
-
-    fun hideTestModeDialog() {
-        showTestModeDialog = false
-    }
-
-    fun toggleTestMode() {
-        testSettings.isTestMode = !testSettings.isTestMode
-        if (!testSettings.isTestMode) {
-            testSettings.resetAll()
-        }
-        _uiState.update { it.copy(isTestMode = testSettings.isTestMode) }
-    }
-
-    fun setSimulateNoNetwork(enabled: Boolean) {
-        testSettings.simulateNoNetwork = enabled
-    }
-
-    fun setSimulateServerError(enabled: Boolean) {
-        testSettings.simulateServerError = enabled
-    }
-
-    fun setSimulateSlowResponse(enabled: Boolean) {
-        testSettings.simulateSlowResponse = enabled
-        testSettings.simulateDelayMs = if (enabled) 5000L else 0L
-    }
-
-    fun resetTestModeSettings() {
-        testSettings.resetAll()
-    }
-
-    val challengesFromDb: StateFlow<List<Challenge>> =
+    val challengesFromDb: StateFlow<List<ChallengeWithMembers>> =
         repository.getChallengesFlow()
             .stateIn(
                 scope = viewModelScope,
@@ -113,16 +85,48 @@ class PreparationViewModel @Inject constructor(
                 initialValue = emptyList()
             )
 
-    private val _uiState = MutableStateFlow(
-        PreparationUiState(
-            playerSlots = playerSlots,
-            presetTeams = presetTeams
-        )
-    )
+    val favoriteTeamsState: StateFlow<List<SavedEnemyTeamEntity>> =
+        repository.getFavoriteTeamsFlow()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    private val _uiState = MutableStateFlow(PreparationUiState())
     val uiState: StateFlow<PreparationUiState> = _uiState.asStateFlow()
 
     init {
+        loadSavedPlayerTeam()
+        updateLastUpdatedText()
         syncData()
+    }
+
+    private fun loadSavedPlayerTeam() {
+        viewModelScope.launch {
+            val savedTeam = repository.getPlayerTeamFlow().firstOrNull()
+            if (savedTeam != null) {
+                playerSlots = listOf(
+                    HeroSlot(savedTeam.slot1Type, savedTeam.slot1Name),
+                    HeroSlot(savedTeam.slot2Type, savedTeam.slot2Name),
+                    HeroSlot(savedTeam.slot3Type, savedTeam.slot3Name)
+                )
+            }
+            updateUiState()
+        }
+    }
+
+    private fun updateLastUpdatedText() {
+        viewModelScope.launch {
+            val timestamp = repository.getLastUpdateTime()
+            val text = if (timestamp != null && timestamp > 0) {
+                // Формат с датой И временем
+                SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                    .format(Date(timestamp))
+            } else {
+                "Данные не загружались"
+            }
+            _uiState.update { it.copy(lastUpdatedText = text) }
+        }
     }
 
     private fun updateUiState() {
@@ -138,15 +142,21 @@ class PreparationViewModel @Inject constructor(
         }
     }
 
-    private fun updateLastUpdatedText() {
+    private fun savePlayerTeamToDb() {
         viewModelScope.launch {
-            val timestamp = repository.getLastUpdateTime()
-            val text = if (timestamp != null && timestamp > 0) {
-                "Обновлено: ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestamp))}"
-            } else {
-                "Данные не загружались"
+            if (playerSlots.size >= 3) {
+                repository.savePlayerTeam(
+                    PlayerTeamEntity(
+                        id = 1,
+                        slot1Type = playerSlots[0].type,
+                        slot1Name = playerSlots[0].name,
+                        slot2Type = playerSlots[1].type,
+                        slot2Name = playerSlots[1].name,
+                        slot3Type = playerSlots[2].type,
+                        slot3Name = playerSlots[2].name
+                    )
+                )
             }
-            _uiState.update { it.copy(lastUpdatedText = text) }
         }
     }
 
@@ -164,10 +174,43 @@ class PreparationViewModel @Inject constructor(
                 }
                 is NetworkResult.Error -> {
                     _uiState.update { it.copy(syncError = result.message) }
+                    updateLastUpdatedText()
                 }
                 else -> {}
             }
         }
+    }
+
+    fun toggleTestMode() {
+        testSettings.isTestMode = !testSettings.isTestMode
+        _uiState.update { it.copy(isTestMode = testSettings.isTestMode) }
+    }
+
+    fun showTestModeDialog() { showTestModeDialog = true }
+    fun hideTestModeDialog() { showTestModeDialog = false }
+
+    fun setSimulateNoNetwork(enabled: Boolean) {
+        testSettings.simulateNoNetwork = enabled
+        testSettings.isTestMode = enabled || testSettings.simulateServerError || testSettings.simulateSlowResponse
+        _uiState.update { it.copy(isTestMode = testSettings.isTestMode) }
+    }
+
+    fun setSimulateServerError(enabled: Boolean) {
+        testSettings.simulateServerError = enabled
+        testSettings.isTestMode = testSettings.simulateNoNetwork || enabled || testSettings.simulateSlowResponse
+        _uiState.update { it.copy(isTestMode = testSettings.isTestMode) }
+    }
+
+    fun setSimulateSlowResponse(enabled: Boolean) {
+        testSettings.simulateSlowResponse = enabled
+        testSettings.simulateDelayMs = if (enabled) 5000L else 0L
+        testSettings.isTestMode = testSettings.simulateNoNetwork || testSettings.simulateServerError || enabled
+        _uiState.update { it.copy(isTestMode = testSettings.isTestMode) }
+    }
+
+    fun resetTestModeSettings() {
+        testSettings.resetAll()
+        _uiState.update { it.copy(isTestMode = false) }
     }
 
     fun switchMode(mode: BattleMode) {
@@ -219,6 +262,7 @@ class PreparationViewModel @Inject constructor(
         playerSlots = playerSlots.toMutableList().apply {
             this[index] = HeroSlot(newType, newName)
         }
+        savePlayerTeamToDb()
         updateUiState()
     }
 
@@ -226,6 +270,7 @@ class PreparationViewModel @Inject constructor(
         playerSlots = playerSlots.toMutableList().apply {
             this[index] = this[index].copy(name = newName)
         }
+        savePlayerTeamToDb()
         updateUiState()
     }
 
@@ -238,6 +283,51 @@ class PreparationViewModel @Inject constructor(
             else -> "Неизвестно"
         }
         updateSlotName(index, newName)
+    }
+
+    fun toggleFavoriteChallenge(challenge: Challenge) {
+        viewModelScope.launch {
+            val members = challenge.members.map { member ->
+                val name = if (challenge.type == ChallengeType.BOSS && !member.name.isNullOrBlank()) {
+                    member.name
+                } else {
+                    when (member.heroClass) {
+                        "Archer" -> NameGenerator.generateArcherName()
+                        "Warrior" -> NameGenerator.generateWarriorName()
+                        "Mage" -> NameGenerator.generateMageName()
+                        else -> "Безымянный"
+                    }
+                }
+                member.heroClass to name
+            }
+            repository.toggleFavoriteChallenge(
+                challengeId = challenge.id,
+                name = challenge.name,
+                type = challenge.type.name,
+                members = members
+            )
+        }
+    }
+
+    fun toggleFavoriteLocalTeam(name: String, members: List<Pair<String, String>>) {
+        viewModelScope.launch {
+            repository.toggleFavoriteLocalTeam(
+                name = name,
+                members = members.map { it.first to it.second }
+            )
+        }
+    }
+
+    fun selectFavoriteTeam(team: SavedEnemyTeamEntity) {
+        val members = listOf(
+            team.member1Type to team.member1Name,
+            team.member2Type to team.member2Name,
+            team.member3Type to team.member3Name
+        ).filter { it.first.isNotBlank() }
+
+        enemyTeam = members
+        selectedChallengeId = team.challengeId
+        updateUiState()
     }
 
     fun canStartBattle(): Boolean = enemyTeam.isNotEmpty()

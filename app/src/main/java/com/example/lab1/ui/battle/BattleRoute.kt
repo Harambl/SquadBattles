@@ -6,8 +6,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun BattleRoute(
-    playerTeam: List<Pair<String, String>>,
-    enemyTeam: List<Pair<String, String>>,
+    playerTeam: List<Pair<String, String?>>,
+    enemyTeam: List<Pair<String, String?>>,
     onBattleEnd: () -> Unit
 ) {
     val viewModel: BattleViewModel = viewModel()

@@ -12,9 +12,14 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 @Database(
-    entities = [ChallengeEntity::class, ChallengeMemberEntity::class],
-    version = 2,
-    exportSchema = false
+    entities = [
+        ChallengeEntity::class,
+        ChallengeMemberEntity::class,
+        PlayerTeamEntity::class,
+        SavedEnemyTeamEntity::class
+    ],
+    version = 4,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun challengeDao(): ChallengeDao
@@ -23,11 +28,12 @@ abstract class AppDatabase : RoomDatabase() {
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "squad_battles_db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 

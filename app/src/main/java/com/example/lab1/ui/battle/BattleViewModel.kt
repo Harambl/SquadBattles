@@ -13,15 +13,15 @@ import com.example.lab1.ui.states.BattleUiState
 
 class BattleViewModel : ViewModel() {
 
-    private var team1Config: List<Pair<String, String>> = emptyList()
-    private var team2Config: List<Pair<String, String>> = emptyList()
+    private var team1Config: List<Pair<String, String?>> = emptyList()
+    private var team2Config: List<Pair<String, String?>> = emptyList()
     private var team1: List<Person> = emptyList()
     private var team2: List<Person> = emptyList()
 
     var state: BattleUiState by mutableStateOf(BattleUiState())
         private set
 
-    fun startBattle(team1Config: List<Pair<String, String>>, team2Config: List<Pair<String, String>>) {
+    fun startBattle(team1Config: List<Pair<String, String?>>, team2Config: List<Pair<String, String?>>) {
         this.team1Config = team1Config
         this.team2Config = team2Config
         initializeTeams()
@@ -41,7 +41,7 @@ class BattleViewModel : ViewModel() {
         )
     }
 
-    private fun createPerson(type: String, name: String): Person {
+    private fun createPerson(type: String, name: String?): Person {
         return when (type) {
             "Archer" -> Archer(name)
             "Warrior" -> Warrior(name)

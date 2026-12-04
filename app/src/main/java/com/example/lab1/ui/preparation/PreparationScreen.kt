@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.lab1.data.SavedEnemyTeamEntity
 import com.example.lab1.network.Challenge
 import com.example.lab1.network.ChallengeType
 import com.example.lab1.network.NetworkResult
@@ -46,6 +48,9 @@ fun PreparationScreen(
     onModeChange: (BattleMode) -> Unit,
     onPresetSelect: (Int) -> Unit,
     onChallengeSelect: (Challenge) -> Unit,
+    onFavoriteSelect: (SavedEnemyTeamEntity) -> Unit,
+    onToggleFavoriteChallenge: (Challenge) -> Unit,
+    onToggleFavoriteLocal: (String, List<Pair<String, String>>) -> Unit,
     onNetworkRetry: () -> Unit,
     onStartBattle: () -> Unit,
     onSyncClick: () -> Unit,
@@ -139,13 +144,18 @@ fun PreparationScreen(
                 SegmentedButton(
                     selected = state.currentMode == BattleMode.LOCAL,
                     onClick = { onModeChange(BattleMode.LOCAL) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
                 ) { Text("📱 Локальные") }
                 SegmentedButton(
                     selected = state.currentMode == BattleMode.NETWORK,
                     onClick = { onModeChange(BattleMode.NETWORK) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
                 ) { Text("🌐 Сетевые") }
+                SegmentedButton(
+                    selected = state.currentMode == BattleMode.FAVORITES,
+                    onClick = { onModeChange(BattleMode.FAVORITES) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
+                ) { Text("⭐ Избранное") }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -156,7 +166,8 @@ fun PreparationScreen(
                         LocalPresetsContent(
                             presetTeams = state.presetTeams,
                             selectedEnemyIndex = state.selectedEnemyIndex,
-                            onSelectEnemy = { onPresetSelect(it) }
+                            onSelectEnemy = { onPresetSelect(it) },
+                            onToggleFavorite = { name, members -> onToggleFavoriteLocal(name, members) }
                         )
                     }
                     BattleMode.NETWORK -> {
@@ -164,7 +175,14 @@ fun PreparationScreen(
                             state = state.challengesState,
                             selectedChallengeId = state.selectedChallengeId,
                             onSelectChallenge = { onChallengeSelect(it) },
+                            onToggleFavorite = { onToggleFavoriteChallenge(it) },
                             onRetry = { onNetworkRetry() }
+                        )
+                    }
+                    BattleMode.FAVORITES -> {
+                        FavoritesContent(
+                            favoriteTeams = state.favoriteTeams,
+                            onSelectFavorite = { onFavoriteSelect(it) }
                         )
                     }
                 }
@@ -187,7 +205,8 @@ fun PreparationScreen(
 private fun LocalPresetsContent(
     presetTeams: List<TeamConfig>,
     selectedEnemyIndex: Int,
-    onSelectEnemy: (Int) -> Unit
+    onSelectEnemy: (Int) -> Unit,
+    onToggleFavorite: (String, List<Pair<String, String>>) -> Unit
 ) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -221,6 +240,10 @@ private fun LocalPresetsContent(
                                 style = MaterialTheme.typography.titleSmall
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(onClick = { onToggleFavorite(preset.name, preset.members) }) {
+                            Text("⭐", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                     preset.members.forEach { (type, name) ->
                         Text(
@@ -244,6 +267,7 @@ private fun NetworkChallengesContent(
     state: NetworkResult<List<Challenge>>,
     selectedChallengeId: String?,
     onSelectChallenge: (Challenge) -> Unit,
+    onToggleFavorite: (Challenge) -> Unit,
     onRetry: () -> Unit
 ) {
     when (state) {
@@ -315,6 +339,9 @@ private fun NetworkChallengesContent(
                                             style = MaterialTheme.typography.titleSmall
                                         )
                                     }
+                                    IconButton(onClick = { onToggleFavorite(challenge) }) {
+                                        Text("⭐", style = MaterialTheme.typography.bodyMedium)
+                                    }
                                 }
                             }
                             Text(
@@ -329,6 +356,84 @@ private fun NetworkChallengesContent(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoritesContent(
+    favoriteTeams: List<SavedEnemyTeamEntity>,
+    onSelectFavorite: (SavedEnemyTeamEntity) -> Unit
+) {
+    if (favoriteTeams.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("⭐", style = MaterialTheme.typography.displayLarge)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Нет избранных отрядов",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Добавьте отряды кнопкой ⭐",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    } else {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(favoriteTeams) { team ->
+                Card(
+                    onClick = { onSelectFavorite(team) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                team.name,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text("⭐", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (team.type == "boss") {
+                            Text(
+                                "👑 Босс",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        val members = listOf(
+                            team.member1Type to team.member1Name,
+                            team.member2Type to team.member2Name,
+                            team.member3Type to team.member3Name
+                        ).filter { it.first.isNotBlank() }
+
+                        members.forEach { (type, name) ->
+                            Text(
+                                "  ${when (type) {
+                                    "Archer" -> "🏹"
+                                    "Warrior" -> "⚔️"
+                                    "Mage" -> "🔮"
+                                    else -> "❓"
+                                }} ${name ?: "(Случайное имя)"}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 }
