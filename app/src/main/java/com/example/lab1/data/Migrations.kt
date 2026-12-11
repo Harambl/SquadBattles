@@ -11,6 +11,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
+
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS player_team (
                 id INTEGER NOT NULL PRIMARY KEY,
@@ -22,27 +23,13 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
                 slot3Name TEXT NOT NULL
             )
         """)
+
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS saved_enemy_teams (
                 id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                challengeId TEXT NOT NULL,
+                challengeId TEXT,
                 name TEXT NOT NULL,
                 type TEXT NOT NULL,
-                isFavorite INTEGER NOT NULL DEFAULT 0
-            )
-        """)
-        db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_enemy_teams_challengeId ON saved_enemy_teams(challengeId)")
-    }
-}
-
-val MIGRATION_3_4 = object : Migration(3, 4) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `saved_enemy_teams_new` (
-                `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                `challengeId` TEXT,
-                `name` TEXT NOT NULL,
-                `type` TEXT NOT NULL,
                 `member1Type` TEXT NOT NULL,
                 `member1Name` TEXT,
                 `member2Type` TEXT NOT NULL,
@@ -51,26 +38,35 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
                 `member3Name` TEXT
             )
         """)
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_enemy_teams_challengeId ON saved_enemy_teams(challengeId)")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE player_team")
 
         db.execSQL("""
-            INSERT INTO `saved_enemy_teams_new` 
-                (`id`, `challengeId`, `name`, `type`, 
-                 `member1Type`, `member1Name`, 
-                 `member2Type`, `member2Name`, 
-                 `member3Type`, `member3Name`)
-            SELECT 
-                `id`, `challengeId`, `name`, `type`,
-                '', '', '', '', '', ''
-            FROM `saved_enemy_teams`
+            CREATE TABLE IF NOT EXISTS `profiles` (
+                `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                `nickname` TEXT NOT NULL,
+                `activePresetId` INTEGER
+            )
         """)
-
-        db.execSQL("DROP TABLE `saved_enemy_teams`")
-
-        db.execSQL("ALTER TABLE `saved_enemy_teams_new` RENAME TO `saved_enemy_teams`")
-
         db.execSQL("""
-            CREATE INDEX IF NOT EXISTS `index_saved_enemy_teams_challengeId` 
-            ON `saved_enemy_teams` (`challengeId`)
+            CREATE TABLE IF NOT EXISTS `custom_preset_teams` (
+                `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                `profileId` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `member1Type` TEXT NOT NULL,
+                `member1Name` TEXT NOT NULL,
+                `member2Type` TEXT NOT NULL,
+                `member2Name` TEXT NOT NULL,
+                `member3Type` TEXT NOT NULL,
+                `member3Name` TEXT NOT NULL,
+                FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON DELETE CASCADE
+            )
         """)
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_custom_preset_teams_profileId` ON `custom_preset_teams`(`profileId`)")
     }
 }

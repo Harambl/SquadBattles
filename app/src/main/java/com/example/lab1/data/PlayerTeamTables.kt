@@ -2,21 +2,11 @@ package com.example.lab1.data
 
 import androidx.room.*
 
-@Entity(tableName = "player_team")
-data class PlayerTeamEntity(
-    @PrimaryKey val id: Int,
-    val slot1Type: String,
-    val slot1Name: String,
-    val slot2Type: String,
-    val slot2Name: String,
-    val slot3Type: String,
-    val slot3Name: String
-)
-
 @Entity(
     tableName = "saved_enemy_teams",
     indices = [Index(value = ["challengeId"])]
 )
+
 data class SavedEnemyTeamEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val challengeId: String?,
@@ -28,4 +18,42 @@ data class SavedEnemyTeamEntity(
     val member2Name: String?,
     val member3Type: String,
     val member3Name: String?
+)
+
+@Entity(tableName = "profiles")
+data class ProfileEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nickname: String,
+    val activePresetId: Int? = null
+)
+
+@Entity(
+    tableName = "custom_preset_teams",
+    indices = [Index(value = ["profileId"])],
+    foreignKeys = [ForeignKey(
+        entity = ProfileEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["profileId"],
+        onDelete = ForeignKey.CASCADE
+    )]
+)
+data class CustomPresetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val profileId: Long,
+    val name: String,
+    val member1Type: String,
+    val member1Name: String,
+    val member2Type: String,
+    val member2Name: String,
+    val member3Type: String,
+    val member3Name: String
+)
+
+data class ProfileWithActivePreset(
+    @Embedded val profile: ProfileEntity,
+    @Relation(
+        parentColumn = "activePresetId",
+        entityColumn = "id"
+    )
+    val activePreset: CustomPresetEntity?
 )

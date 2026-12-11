@@ -5,7 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.example.lab1.navigation.BattleKey
@@ -31,26 +34,40 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App_screen() {
+    var activeProfileId by remember { mutableStateOf<Long?>(null) }
+    var activeNickname by remember { mutableStateOf<String?>(null) }
+
     val navigationState = rememberNavigationState(
-        startRoute = WelcomeKey,
-        topLevelRoutes = setOf(WelcomeKey)
+        startRoute = if (activeProfileId != null) PreparationKey else WelcomeKey,
+        topLevelRoutes = setOf(WelcomeKey, PreparationKey)
     )
     val navigator = remember { Navigator(navigationState) }
 
     val entryProvider = entryProvider {
         entry<WelcomeKey> {
             WelcomeRoute(
-                onStartClick = { navigator.navigate(PreparationKey) }
+                onLoginSuccess = { profileId, nickname ->
+                    activeProfileId = profileId
+                    activeNickname = nickname
+                    navigator.navigate(PreparationKey)
+                }
             )
         }
 
         entry<PreparationKey> {
             PreparationRoute(
+                profileId = activeProfileId,
+                nickname = activeNickname,
+                onLogout = {
+                    activeProfileId = null
+                    activeNickname = null
+                    navigator.navigate(WelcomeKey)
+                },
                 onStartBattle = { playerTeam, enemyTeam ->
                     navigator.navigate(
                         BattleKey(
                             playerTeam = playerTeam.map { TeamMember(it.first, it.second) },
-                            enemyTeam = enemyTeam.map { TeamMember(it.first, it.second) }
+                            enemyTeam = enemyTeam.map { TeamMember(it.first, it.second ?: "") }
                         )
                     )
                 }

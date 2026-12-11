@@ -15,7 +15,7 @@ import javax.inject.Singleton
     entities = [
         ChallengeEntity::class,
         ChallengeMemberEntity::class,
-        PlayerTeamEntity::class,
+        ProfileEntity::class, CustomPresetEntity::class,
         SavedEnemyTeamEntity::class
     ],
     version = 4,
@@ -23,6 +23,7 @@ import javax.inject.Singleton
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun challengeDao(): ChallengeDao
+    abstract fun profileDao(): ProfileDao
 }
 
 @Module
@@ -39,4 +40,7 @@ object DatabaseModule {
 
     @Provides
     fun provideChallengeDao(db: AppDatabase): ChallengeDao = db.challengeDao()
+
+    @Provides
+    fun provideProfileDao(db: AppDatabase): ProfileDao = db.profileDao()
 }

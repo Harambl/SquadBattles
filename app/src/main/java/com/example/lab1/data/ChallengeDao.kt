@@ -27,6 +27,16 @@ interface ChallengeDao {
     suspend fun deleteAllChallenges()
 
     @Transaction
+    suspend fun syncChallenges(newChallenges: List<ChallengeWithMembers>) {
+        deleteAllChallengeMembers()
+        deleteAllChallenges()
+        for (item in newChallenges) {
+            insertChallenge(item.challenge)
+            insertChallengeMembers(item.members)
+        }
+    }
+
+    @Transaction
     suspend fun insertChallengesWithMembers(challenges: List<ChallengeWithMembers>) {
         for (item in challenges) {
             insertChallenge(item.challenge)
@@ -38,15 +48,13 @@ interface ChallengeDao {
     suspend fun deleteAllChallengeMembers()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun savePlayerTeam(team: PlayerTeamEntity)
-
-    @Query("SELECT * FROM player_team WHERE id = 1")
-    fun getPlayerTeamFlow(): Flow<PlayerTeamEntity?>
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveFavoriteTeam(team: SavedEnemyTeamEntity): Long
 
     @Query("SELECT * FROM saved_enemy_teams ORDER BY name ASC")
-    fun getFavoriteTeamsFlow(): Flow<List<SavedEnemyTeamEntity>>
+    fun getAllFavoritesFlow(): Flow<List<SavedEnemyTeamEntity>>
+
+    @Query("SELECT * FROM saved_enemy_teams WHERE type = :type ORDER BY name ASC")
+    fun getFavoritesByTypeFlow(type: String): Flow<List<SavedEnemyTeamEntity>>
 
     @Query("DELETE FROM saved_enemy_teams WHERE id = :teamId")
     suspend fun removeFavoriteTeam(teamId: Int)

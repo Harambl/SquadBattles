@@ -9,7 +9,6 @@ import com.example.lab1.data.ChallengeDao
 import com.example.lab1.data.ChallengeEntity
 import com.example.lab1.data.ChallengeMemberEntity
 import com.example.lab1.data.ChallengeWithMembers
-import com.example.lab1.data.PlayerTeamEntity
 import com.example.lab1.data.SavedEnemyTeamEntity
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -20,11 +19,9 @@ class ChallengeRepository @Inject constructor(
     private val api: ChallengesApiService,
     private val dao: ChallengeDao
 ) {
-    fun getChallengesFlow(): Flow<List<ChallengeWithMembers>> =
-        dao.getAllChallengesFlow()
-
-    fun getChallengesByTypeFlow(type: String): Flow<List<ChallengeWithMembers>> =
-        dao.getChallengesByTypeFlow(type)
+    fun getChallengesFlow(type: String? = null): Flow<List<ChallengeWithMembers>> =
+        if (type != null) dao.getChallengesByTypeFlow(type)
+        else dao.getAllChallengesFlow()
 
     suspend fun getLastUpdateTime(): Long? = dao.getLastUpdateTime()
 
@@ -34,10 +31,6 @@ class ChallengeRepository @Inject constructor(
         while (attempts < maxRetries) {
             try {
                 val response = api.getChallenges()
-
-                dao.deleteAllChallengeMembers()
-                dao.deleteAllChallenges()
-
 
                 val baseTimestamp = System.currentTimeMillis()
 
@@ -60,7 +53,7 @@ class ChallengeRepository @Inject constructor(
                     )
                 }
 
-                dao.insertChallengesWithMembers(localChallenges)
+                dao.syncChallenges(localChallenges)
                 return NetworkResult.Success(Unit)
 
             } catch (e: CancellationException) {
@@ -94,14 +87,10 @@ class ChallengeRepository @Inject constructor(
         )
     }
 
-    fun getPlayerTeamFlow(): Flow<PlayerTeamEntity?> = dao.getPlayerTeamFlow()
 
-    suspend fun savePlayerTeam(team: PlayerTeamEntity) {
-        dao.savePlayerTeam(team)
-    }
-
-    fun getFavoriteTeamsFlow(): Flow<List<SavedEnemyTeamEntity>> =
-        dao.getFavoriteTeamsFlow()
+    fun getFavoritesFlow(type: String? = null): Flow<List<SavedEnemyTeamEntity>> =
+        if (type != null) dao.getFavoritesByTypeFlow(type)
+        else dao.getAllFavoritesFlow()
 
     suspend fun toggleFavoriteChallenge(
         challengeId: String,

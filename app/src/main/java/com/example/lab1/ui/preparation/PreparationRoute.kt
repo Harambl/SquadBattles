@@ -1,6 +1,7 @@
 package com.example.lab1.ui.preparation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -12,25 +13,20 @@ import com.example.lab1.network.NetworkResult
 @Composable
 fun PreparationRoute(
     viewModel: PreparationViewModel = hiltViewModel(),
+    profileId: Long? = null,
+    nickname: String? = null,
+    onLogout: () -> Unit,
     onStartBattle: (List<Pair<String, String>>, List<Pair<String, String?>>) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val filter by viewModel.filter.collectAsState()
     val challengesFromDb by viewModel.challengesFromDb.collectAsState()
     val favoriteTeams by viewModel.favoriteTeamsState.collectAsState()
 
-    val challengesMapped: List<Challenge> = challengesFromDb.map { entity ->
-        Challenge(
-            id = entity.challenge.id,
-            name = entity.challenge.name,
-            type = ChallengeType.valueOf(entity.challenge.type),
-            description = entity.challenge.description,
-            members = entity.members.map { member ->
-                ChallengeMember(
-                    heroClass = member.heroClass,
-                    name = member.name
-                )
-            }
-        )
+    LaunchedEffect(profileId, nickname) {
+        if (profileId != null && nickname != null) {
+            viewModel.setProfile(profileId, nickname)
+        }
     }
 
     if (viewModel.showTestModeDialog) {
@@ -48,11 +44,28 @@ fun PreparationRoute(
         )
     }
 
+    if (uiState.showFilterDialog) {
+        FilterDialog(
+            currentFilter = filter,
+            onDismiss = { viewModel.hideFilterDialog() },
+            onFilterSelected = { viewModel.applyFilter(it) }
+        )
+    }
+
+    if (uiState.showProfileDialog) {
+        ProfileDialog(
+            nickname = uiState.nickname,
+            onDismiss = { viewModel.hideProfileDialog() },
+            onLogout = {
+                viewModel.logout()
+                onLogout()
+            }
+
+        )
+    }
+
     PreparationScreen(
-        state = uiState.copy(
-            challengesState = NetworkResult.Success(challengesMapped),
-            favoriteTeams = favoriteTeams
-        ),
+        state = uiState.copy(filter = filter, favoriteTeams = favoriteTeams, challengesState = challengesFromDb),
         onSlotTypeChange = { index, type -> viewModel.updateSlotType(index, type) },
         onSlotNameChange = { index, name -> viewModel.updateSlotName(index, name) },
         onSlotNameRandomize = { index -> viewModel.randomizeSlotName(index) },
@@ -67,6 +80,10 @@ fun PreparationRoute(
             onStartBattle(viewModel.getFinalPlayerTeam(), viewModel.enemyTeam)
         },
         onSyncClick = { viewModel.syncData() },
-        onToggleTestMode = { viewModel.showTestModeDialog() }
+        onToggleTestMode = { viewModel.showTestModeDialog() },
+        onOpenFilterDialog = { viewModel.showFilterDialog() },
+        onOpenProfileDialog = { viewModel.showProfileDialog() },
+        onSavePreset = {viewModel.saveProfilePreset()},
+        onHideSaveConfirmation = { viewModel.hideSaveConfirmation() },
     )
 }
