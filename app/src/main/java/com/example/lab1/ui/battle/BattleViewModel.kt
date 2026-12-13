@@ -4,19 +4,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.lab1.domain.Archer
 import com.example.lab1.domain.Mage
 import com.example.lab1.domain.Person
 import com.example.lab1.domain.Warrior
 import com.example.lab1.ui.states.HeroUiState
+import com.example.lab1.data.ProfileRepository
 import com.example.lab1.ui.states.BattleUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-class BattleViewModel : ViewModel() {
+@HiltViewModel
+class BattleViewModel @Inject constructor(
+    private val profileRepository: ProfileRepository): ViewModel() {
 
     private var team1Config: List<Pair<String, String?>> = emptyList()
     private var team2Config: List<Pair<String, String?>> = emptyList()
     private var team1: List<Person> = emptyList()
     private var team2: List<Person> = emptyList()
+    private var profileId: Long? = null
+    fun setProfileId(id: Long?) { profileId = id }
 
     var state: BattleUiState by mutableStateOf(BattleUiState())
         private set
@@ -127,23 +136,45 @@ class BattleViewModel : ViewModel() {
     }
 
     private fun checkWinCondition(): Boolean {
+        if (state.battleResultRecorded) return true
+
         val team1Alive = team1.any { it.isAlive }
         val team2Alive = team2.any { it.isAlive }
-
         return when {
             !team1Alive && !team2Alive -> {
-                state = state.copy(winnerMessage = "Ничья! Все пали в бою.")
+                state = state.copy(
+                    winnerMessage = "Ничья! Все пали в бою.",
+                    winnerIsTeam1 = false,
+                    battleResultRecorded = true
+                )
                 true
             }
             !team1Alive -> {
-                state = state.copy(winnerMessage = "Команда 2 победила!")
+                state = state.copy(
+                    winnerMessage = "Команда 2 победила!",
+                    winnerIsTeam1 = false,
+                    battleResultRecorded = true
+                )
+                recordBattleResult(false)
                 true
             }
             !team2Alive -> {
-                state = state.copy(winnerMessage = "Команда 1 победила!")
+                state = state.copy(
+                    winnerMessage = "Команда 1 победила!",
+                    winnerIsTeam1 = true,
+                    battleResultRecorded = true
+                )
+                recordBattleResult(true)
                 true
             }
             else -> false
+        }
+    }
+
+    private fun recordBattleResult(won: Boolean) {
+        val id = profileId ?: return
+        viewModelScope.launch {
+            profileRepository.recordBattleResult(id, won)
         }
     }
 
@@ -230,6 +261,11 @@ class BattleViewModel : ViewModel() {
             state.copy(currentTeam2Index = newIndex)
         }
     }
+
+    fun showTeam1Details() { state = state.copy(showTeam1Details = true) }
+    fun hideTeam1Details() { state = state.copy(showTeam1Details = false) }
+    fun showTeam2Details() { state = state.copy(showTeam2Details = true) }
+    fun hideTeam2Details() { state = state.copy(showTeam2Details = false) }
 
     fun restart() {
         team1.forEach { person ->

@@ -37,16 +37,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.lab1.data.ProfileStats
 import com.example.lab1.data.SavedEnemyTeamEntity
 import com.example.lab1.network.Challenge
 import com.example.lab1.network.ChallengeType
 import com.example.lab1.network.NetworkResult
 import com.example.lab1.ui.states.PreparationUiState
+import com.example.lab1.ui.states.SortType
 import com.example.lab1.ui.states.TeamConfig
 
 @Composable
 fun PreparationScreen(
     state: PreparationUiState,
+    searchQuery: String,
+    sortType: SortType,
     onSlotTypeChange: (Int, String) -> Unit,
     onSlotNameChange: (Int, String) -> Unit,
     onSlotNameRandomize: (Int) -> Unit,
@@ -60,27 +64,15 @@ fun PreparationScreen(
     onStartBattle: () -> Unit,
     onSyncClick: () -> Unit,
     onToggleTestMode: () -> Unit,
-    onOpenFilterDialog: () -> Unit,
+    onOpenSettingsDialog: () -> Unit,
     onOpenProfileDialog: () -> Unit,
-    onHideSaveConfirmation: () -> Unit,
-    onSavePreset: () -> Unit
+    onSavePreset: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
 
     val localEnabled = state.filter != ChallengeFilter.REGULAR && state.filter != ChallengeFilter.BOSS
     val networkEnabled = state.filter != ChallengeFilter.LOCAL
-
-    if (state.showSaveConfirmation) {
-        AlertDialog(
-            onDismissRequest = onHideSaveConfirmation,
-            title = { Text("✅ Сохранено") },
-            text = { Text("Текущий отряд сохранён как активный пресет") },
-            confirmButton = {
-                Button(onClick = onHideSaveConfirmation) {
-                    Text("OK")
-                }
-            }
-        )
-    }
 
     Scaffold { paddingValues ->
         Column(
@@ -124,7 +116,7 @@ fun PreparationScreen(
                 filter = state.filter,
                 onSyncClick = onSyncClick,
                 onToggleTestMode = onToggleTestMode,
-                onOpenFilterDialog = onOpenFilterDialog
+                onOpenSettingsDialog = onOpenSettingsDialog
             )
 
             Spacer(Modifier.height(12.dp))
@@ -264,7 +256,7 @@ fun PreparationScreen(
                 enabled = state.canStartBattle,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("⚔️ В БОЙ!")
+                Text("В БОЙ!")
             }
         }
     }
@@ -509,72 +501,6 @@ private fun FavoritesContent(
     }
 }
 
-@Composable
-fun FilterDialog(
-    currentFilter: ChallengeFilter,
-    onDismiss: () -> Unit,
-    onFilterSelected: (ChallengeFilter) -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("🔍 Фильтр", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterOption(
-                    title = "Все отряды",
-                    description = "Показывать локальные и сетевые",
-                    selected = currentFilter == ChallengeFilter.ALL,
-                    onClick = { onFilterSelected(ChallengeFilter.ALL) }
-                )
-                FilterOption(
-                    title = "Только локальные",
-                    description = "Сетевая вкладка будет заблокирована",
-                    selected = currentFilter == ChallengeFilter.LOCAL,
-                    onClick = { onFilterSelected(ChallengeFilter.LOCAL) }
-                )
-                FilterOption(
-                    title = "Только обычные",
-                    description = "Локальная вкладка будет заблокирована",
-                    selected = currentFilter == ChallengeFilter.REGULAR,
-                    onClick = { onFilterSelected(ChallengeFilter.REGULAR) }
-                )
-                FilterOption(
-                    title = "Только боссы",
-                    description = "Локальная вкладка будет заблокирована",
-                    selected = currentFilter == ChallengeFilter.BOSS,
-                    onClick = { onFilterSelected(ChallengeFilter.BOSS) }
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("Закрыть") }
-        }
-    )
-}
-
-@Composable
-private fun FilterOption(
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(4.dp)
-            .clickable { onClick() }
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 
 @Composable
 private fun FilterBlockedMessage(text: String) {
@@ -596,26 +522,40 @@ private fun FilterBlockedMessage(text: String) {
 @Composable
 fun ProfileDialog(
     nickname: String?,
+    stats: ProfileStats?,
     onDismiss: () -> Unit,
     onLogout: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("👤 Профиль") },
+        title = { Text("👤 Профиль", fontWeight = FontWeight.Bold) },
         text = {
-            Text(
-                if (nickname != null) "Вы вошли как: $nickname" else "Вы не авторизованы"
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Вы вошли как: ${nickname ?: "Неизвестно"}")
+                if (stats != null) {
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("📊 Статистика:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text("🏆 Побед: ${stats.wins}")
+                    Text("❌ Поражений: ${stats.losses}")
+                    Text("⚔️ Всего матчей: ${stats.totalMatches}")
+                    if (stats.totalMatches > 0) {
+                        val winRate = (stats.wins.toFloat() / stats.totalMatches * 100).toInt()
+                        Text("📈 Винрейт: $winRate%")
+                    }
+                } else {
+                    Text(
+                        "Статистика недоступна",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
         confirmButton = {
-            Button(onClick = onLogout) {
-                Text("Выйти из профиля")
-            }
+            Button(onClick = onLogout) { Text("Выйти") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена")
-            }
+            TextButton(onClick = onDismiss) { Text("Отмена") }
         }
     )
 }

@@ -53,4 +53,12 @@ class ProfileRepository @Inject constructor(
         profileDao.setActivePreset(profileId, presetId)
         return presetId
     }
+
+    suspend fun recordBattleResult(profileId: Long, won: Boolean) {
+        if (won) profileDao.incrementWins(profileId)
+        else profileDao.incrementLosses(profileId)
+    }
+
+    fun getProfileStatsFlow(profileId: Long): Flow<ProfileStats?> =
+        profileDao.getProfileStatsFlow(profileId)
 }

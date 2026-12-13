@@ -3,19 +3,25 @@ package com.example.lab1.ui.battle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.lab1.R
 import com.example.lab1.ui.states.BattleUiState
 import com.example.lab1.ui.HeroCard
+import com.example.lab1.ui.states.HeroUiState
 
 @Composable
 fun BattleScreen(
@@ -24,6 +30,10 @@ fun BattleScreen(
     onDefendClick: () -> Unit,
     onSpecClick: () -> Unit,
     onSwitchHeroClick: () -> Unit,
+    onShowTeam1Details: () -> Unit,
+    onShowTeam2Details: () -> Unit,
+    onHideTeam1Details: () -> Unit,
+    onHideTeam2Details: () -> Unit,
     onRestartClick: () -> Unit
 ) {
     Scaffold { paddingValues ->
@@ -75,8 +85,33 @@ fun BattleScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onSwitchHeroClick, modifier = Modifier.fillMaxWidth()) { Text("🔄 Сменить героя") }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onShowTeam1Details, modifier = Modifier.weight(1f)) {
+                                Text("👥 Мой отряд")
+                            }
+                            OutlinedButton(onClick = onShowTeam2Details, modifier = Modifier.weight(1f)) {
+                                Text("👥 Враг")
+                            }
+                        }
                     }
                 }
+            }
+
+            if (state.showTeam1Details) {
+                TeamDetailsDialog(
+                    team = state.team1,
+                    title = "Твой отряд",
+                    onDismiss = onHideTeam1Details
+                )
+            }
+
+            if (state.showTeam2Details) {
+                TeamDetailsDialog(
+                    team = state.team2,
+                    title = "Отряд противника",
+                    onDismiss = onHideTeam2Details
+                )
             }
 
             if (state.winnerMessage != null) {
@@ -92,6 +127,109 @@ fun BattleScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TeamDetailsDialog(
+    team: List<HeroUiState>,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                team.forEach { hero ->
+                    HeroDetailCard(hero = hero)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Закрыть") }
+        }
+    )
+}
+
+
+@Composable
+private fun HeroDetailCard(hero: HeroUiState) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (hero.health <= 0) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.size(100.dp)
+                ) {
+                    Image(
+                        painter = when (hero.heroType) {
+                            "Archer" -> painterResource(R.drawable.archer)
+                            "Warrior" -> painterResource(R.drawable.warrior)
+                            "Mage" -> painterResource(R.drawable.wizard)
+                            else -> painterResource(R.drawable.que)
+                        },
+                        hero.name,
+                        modifier = Modifier.fillMaxSize(),
+                        colorFilter = if (hero.isAlive) null
+                        else ColorFilter.colorMatrix(
+                            ColorMatrix().apply
+                            { setToSaturation(0f) }),
+                        alpha = if (hero.isAlive) 1f else 0.5f
+                    )
+                }
+                Text(
+                    "${hero.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (hero.health <= hero.maxHealth / 3) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "❤️ ${hero.health}/${hero.maxHealth}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (hero.health <= hero.maxHealth / 3) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            LinearProgressIndicator(
+                progress = (hero.health.toFloat() / hero.maxHealth.toFloat()).coerceIn(0f, 1f),
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = if (hero.health <= hero.maxHealth / 3) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "✨ Спец: ${2 - hero.specUses}/2",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (hero.isDefended) {
+                    Text("🛡️ Защита", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (hero.isInvulnerable) {
+                    Text("✨ Неуязв.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
         }

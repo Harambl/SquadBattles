@@ -78,6 +78,7 @@ fun App_screen() {
             BattleRoute(
                 playerTeam = key.playerTeam.map { it.type to it.name },
                 enemyTeam = key.enemyTeam.map { it.type to it.name },
+                profileId = activeProfileId,
                 onBattleEnd = { navigator.goBack() }
             )
         }

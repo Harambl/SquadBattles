@@ -29,7 +29,7 @@ fun SyncStatusIndicator(
     filter: ChallengeFilter,
     onSyncClick: () -> Unit,
     onToggleTestMode: () -> Unit,
-    onOpenFilterDialog: () -> Unit,
+    onOpenSettingsDialog: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -63,16 +63,13 @@ fun SyncStatusIndicator(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            OutlinedButton(
-                onClick = onOpenFilterDialog,
-                enabled = !isSyncing
-            ) {
+            OutlinedButton(onClick = onOpenSettingsDialog, enabled = !isSyncing) {
                 Text(
                     when (filter) {
-                        ChallengeFilter.ALL -> "🔍 Все"
-                        ChallengeFilter.LOCAL -> "📱 Локальные"
-                        ChallengeFilter.REGULAR -> "⚔️ Обычные"
-                        ChallengeFilter.BOSS -> "👑 Боссы"
+                        ChallengeFilter.ALL -> "Все"
+                        ChallengeFilter.LOCAL -> "Локальные"
+                        ChallengeFilter.REGULAR -> "Обычные"
+                        ChallengeFilter.BOSS -> "Боссы"
                     }
                 )
             }

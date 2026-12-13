@@ -24,7 +24,10 @@ data class SavedEnemyTeamEntity(
 data class ProfileEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nickname: String,
-    val activePresetId: Int? = null
+    val activePresetId: Int? = null,
+    val wins: Int = 0,
+    val losses: Int = 0,
+    val totalMatches: Int = 0
 )
 
 @Entity(
@@ -56,4 +59,10 @@ data class ProfileWithActivePreset(
         entityColumn = "id"
     )
     val activePreset: CustomPresetEntity?
+)
+
+data class ProfileStats(
+    val wins: Int,
+    val losses: Int,
+    val totalMatches: Int
 )

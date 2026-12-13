@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.lab1.data.ChallengeWithMembers
 import com.example.lab1.data.ProfileRepository
+import com.example.lab1.data.ProfileStats
 import com.example.lab1.data.SavedEnemyTeamEntity
 import com.example.lab1.network.NetworkResult
 import com.example.lab1.network.NetworkTestSettings
@@ -16,19 +17,25 @@ import com.example.lab1.network.ChallengeMember
 import com.example.lab1.network.ChallengeType
 import com.example.lab1.ui.states.HeroSlot
 import com.example.lab1.ui.states.PreparationUiState
+import com.example.lab1.ui.states.SortType
 import com.example.lab1.ui.states.TeamConfig
 import com.example.lab1.utils.NameGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,6 +94,18 @@ class PreparationViewModel @Inject constructor(
     var currentMode by mutableStateOf(BattleMode.LOCAL)
         private set
 
+    private var activeProfileId: Long? = null
+
+    private val _profileStatsId = MutableStateFlow<Long?>(null)
+
+    val profileStats: StateFlow<ProfileStats?> =
+        _profileStatsId
+            .flatMapLatest { id ->
+                if (id != null) profileRepository.getProfileStatsFlow(id)
+                else flowOf(null)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val presetTeams = listOf(
         TeamConfig("Сбалансированный", NameGenerator.generateTeam(3)),
         TeamConfig("Отряд Лучников", List(3) { "Archer" to NameGenerator.generateArcherName() }),
@@ -101,6 +120,16 @@ class PreparationViewModel @Inject constructor(
     val filter: StateFlow<ChallengeFilter> = _filterFlow.asStateFlow()
 
     val testModeSettings = testSettings
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val debouncedSearchQuery = _searchQuery
+        .debounce(300)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    private val _sortType = MutableStateFlow(SortType.BY_NAME_ASC)
+    val sortType: StateFlow<SortType> = _sortType.asStateFlow()
 
     val challengesFromDb: StateFlow<List<Challenge>> =
         _filterFlow
@@ -131,11 +160,62 @@ class PreparationViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(PreparationUiState())
     val uiState: StateFlow<PreparationUiState> = _uiState.asStateFlow()
 
+    private val _snackbarEvents = Channel<String>(Channel.BUFFERED)
+    val snackbarEvents: Flow<String> = _snackbarEvents.receiveAsFlow()
+
     init {
         updateLastUpdatedText()
         syncData()
     }
 
+    val filteredChallenges: StateFlow<List<Challenge>> =
+        combine(challengesFromDb, debouncedSearchQuery, _sortType) { challenges, query, sort ->
+            challenges
+                .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+                .let { list ->
+                    when (sort) {
+                        SortType.BY_NAME_ASC -> list.sortedBy { it.name }
+                        SortType.BY_NAME_DESC -> list.sortedByDescending { it.name }
+                        SortType.BY_DATE_NEWEST -> list  // уже отсортированы по дате из БД
+                        SortType.BY_DATE_OLDEST -> list.reversed()
+                    }
+                }
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredFavorites: StateFlow<List<SavedEnemyTeamEntity>> =
+        combine(favoriteTeamsState, debouncedSearchQuery, _sortType) { teams, query, sort ->
+            teams
+                .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+                .let { list ->
+                    when (sort) {
+                        SortType.BY_NAME_ASC -> list.sortedBy { it.name }
+                        SortType.BY_NAME_DESC -> list.sortedByDescending { it.name }
+                        SortType.BY_DATE_NEWEST -> list  // можно добавить поле createdAt
+                        SortType.BY_DATE_OLDEST -> list.reversed()
+                    }
+                }
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredPresets: StateFlow<List<TeamConfig>> =
+        combine(
+            MutableStateFlow(presetTeams),  // оборачиваем в Flow
+            debouncedSearchQuery,
+            _sortType
+        ) { presets, query, sort ->
+            presets
+                .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+                .let { list ->
+                    when (sort) {
+                        SortType.BY_NAME_ASC -> list.sortedBy { it.name }
+                        SortType.BY_NAME_DESC -> list.sortedByDescending { it.name }
+                        SortType.BY_DATE_NEWEST -> list
+                        SortType.BY_DATE_OLDEST -> list.reversed()
+                    }
+                }
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), presetTeams)
     private fun updateLastUpdatedText() {
         viewModelScope.launch {
             val timestamp = repository.getLastUpdateTime()
@@ -171,10 +251,9 @@ class PreparationViewModel @Inject constructor(
         _uiState.update { it.copy(showProfileDialog = false) }
     }
 
-    private var activeProfileId: Long? = null
-
     fun setProfile(profileId: Long, nickname: String) {
         activeProfileId = profileId
+        _profileStatsId.value = profileId
         _uiState.update { it.copy(nickname = nickname) }
         loadProfilePreset(profileId)
     }
@@ -204,20 +283,19 @@ class PreparationViewModel @Inject constructor(
                 name = "Текущий отряд",
                 members = playerSlots.map { it.type to it.name }
             )
+            _snackbarEvents.send("Отряд сохранён!")
         }
-        _uiState.update { it.copy(showSaveConfirmation = true) }
-    }
 
-    fun hideSaveConfirmation() {
-        _uiState.update { it.copy(showSaveConfirmation = false) }
     }
 
     fun logout() {
         activeProfileId = null
+        _profileStatsId.value = null
         _uiState.update {
             it.copy(
                 nickname = null,
                 showProfileDialog = false,
+                profileStats = null,
                 playerSlots = listOf(
                     HeroSlot("Archer", NameGenerator.generateArcherName()),
                     HeroSlot("Warrior", NameGenerator.generateWarriorName()),
@@ -225,6 +303,34 @@ class PreparationViewModel @Inject constructor(
                 )
             )
         }
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setSortType(sort: SortType) {
+        _sortType.value = sort
+        _uiState.update { it.copy(sortType = sort) }
+    }
+
+
+    private var autoSyncJob: Job? = null
+
+    fun startAutoSync() {
+        autoSyncJob?.cancel()
+        autoSyncJob = viewModelScope.launch {
+            while (isActive) {
+                delay(60_000)
+                syncData()
+            }
+        }
+    }
+
+    fun stopAutoSync() {
+        autoSyncJob?.cancel()
+        autoSyncJob = null
     }
 
     fun syncData() {
@@ -280,8 +386,8 @@ class PreparationViewModel @Inject constructor(
         _uiState.update { it.copy(isTestMode = false) }
     }
 
-    fun showFilterDialog() { _uiState.update { it.copy(showFilterDialog = true) } }
-    fun hideFilterDialog() { _uiState.update { it.copy(showFilterDialog = false) } }
+    fun showSettingsDialog() { _uiState.update { it.copy(showSettingsDialog = true) } }
+    fun hideSettingsDialog() { _uiState.update { it.copy(showSettingsDialog = false) } }
 
     fun applyFilter(newFilter: ChallengeFilter) {
         _filterFlow.value = newFilter

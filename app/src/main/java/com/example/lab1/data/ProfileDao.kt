@@ -30,4 +30,13 @@ interface ProfileDao {
 
     @Query("DELETE FROM custom_preset_teams WHERE id = :presetId")
     suspend fun deleteCustomPreset(presetId: Int)
+
+    @Query("UPDATE profiles SET wins = wins + 1, totalMatches = totalMatches + 1 WHERE id = :profileId")
+    suspend fun incrementWins(profileId: Long)
+
+    @Query("UPDATE profiles SET losses = losses + 1, totalMatches = totalMatches + 1 WHERE id = :profileId")
+    suspend fun incrementLosses(profileId: Long)
+
+    @Query("SELECT wins, losses, totalMatches FROM profiles WHERE id = :profileId")
+    fun getProfileStatsFlow(profileId: Long): Flow<ProfileStats?>
 }
