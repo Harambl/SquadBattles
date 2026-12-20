@@ -76,5 +76,7 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE profiles ADD COLUMN wins INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE profiles ADD COLUMN losses INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE profiles ADD COLUMN totalMatches INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE saved_enemy_teams ADD COLUMN createdAt INTEGER NOT NULL")
+        db.execSQL("ALTER TABLE custom_preset_teams ADD COLUMN createdAt INTEGER NOT NULL")
     }
 }

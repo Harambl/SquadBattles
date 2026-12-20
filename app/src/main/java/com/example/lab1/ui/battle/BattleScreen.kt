@@ -122,6 +122,13 @@ fun BattleScreen(
                             Text("Бой окончен!", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(16.dp))
                             Text(text = state.winnerMessage, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 24.dp))
+                            if (state.statsDelta != null && state.profileStats != null) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                Text("📊 Обновление статистики:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                Text("🏆 Побед: ${state.profileStats.wins} (${if (state.statsDelta.wins > 0) "+${state.statsDelta.wins}" else "0"})")
+                                Text("❌ Поражений: ${state.profileStats.losses} (${if (state.statsDelta.losses > 0) "+${state.statsDelta.losses}" else "0"})")
+                                Text("⚔️ Всего матчей: ${state.profileStats.totalMatches} (+${state.statsDelta.total})")
+                            }
                             Button(onClick = onRestartClick, modifier = Modifier.fillMaxWidth()) {
                                 Text("Новый бой", modifier = Modifier.padding(vertical = 8.dp))
                             }

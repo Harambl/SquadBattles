@@ -37,6 +37,9 @@ interface ProfileDao {
     @Query("UPDATE profiles SET losses = losses + 1, totalMatches = totalMatches + 1 WHERE id = :profileId")
     suspend fun incrementLosses(profileId: Long)
 
+    @Query("UPDATE profiles SET totalMatches = totalMatches + 1 WHERE id = :profileId")
+    suspend fun incrementTotalMatches(profileId: Long)
+
     @Query("SELECT wins, losses, totalMatches FROM profiles WHERE id = :profileId")
     fun getProfileStatsFlow(profileId: Long): Flow<ProfileStats?>
 }

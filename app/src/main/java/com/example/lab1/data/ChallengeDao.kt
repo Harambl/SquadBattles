@@ -13,11 +13,11 @@ interface ChallengeDao {
     suspend fun insertChallengeMembers(members: List<ChallengeMemberEntity>)
 
     @Transaction
-    @Query("SELECT * FROM challenges ORDER BY name ASC")
+    @Query("SELECT * FROM challenges ORDER BY lastUpdated ASC")
     fun getAllChallengesFlow(): Flow<List<ChallengeWithMembers>>
 
     @Transaction
-    @Query("SELECT * FROM challenges WHERE type = :type ORDER BY name ASC")
+    @Query("SELECT * FROM challenges WHERE type = :type ORDER BY lastUpdated ASC")
     fun getChallengesByTypeFlow(type: String): Flow<List<ChallengeWithMembers>>
 
     @Query("SELECT MAX(lastUpdated) FROM challenges")
@@ -50,10 +50,10 @@ interface ChallengeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveFavoriteTeam(team: SavedEnemyTeamEntity): Long
 
-    @Query("SELECT * FROM saved_enemy_teams ORDER BY name ASC")
+    @Query("SELECT * FROM saved_enemy_teams")
     fun getAllFavoritesFlow(): Flow<List<SavedEnemyTeamEntity>>
 
-    @Query("SELECT * FROM saved_enemy_teams WHERE type = :type ORDER BY name ASC")
+    @Query("SELECT * FROM saved_enemy_teams WHERE type = :type")
     fun getFavoritesByTypeFlow(type: String): Flow<List<SavedEnemyTeamEntity>>
 
     @Query("DELETE FROM saved_enemy_teams WHERE id = :teamId")

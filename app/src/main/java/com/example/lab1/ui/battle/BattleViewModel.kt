@@ -11,8 +11,11 @@ import com.example.lab1.domain.Person
 import com.example.lab1.domain.Warrior
 import com.example.lab1.ui.states.HeroUiState
 import com.example.lab1.data.ProfileRepository
+import com.example.lab1.data.ProfileStats
 import com.example.lab1.ui.states.BattleUiState
+import com.example.lab1.ui.states.StatsDelta
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -25,7 +28,8 @@ class BattleViewModel @Inject constructor(
     private var team1: List<Person> = emptyList()
     private var team2: List<Person> = emptyList()
     private var profileId: Long? = null
-    fun setProfileId(id: Long?) { profileId = id }
+
+    private var statsBeforeBattle: ProfileStats? = null
 
     var state: BattleUiState by mutableStateOf(BattleUiState())
         private set
@@ -35,6 +39,16 @@ class BattleViewModel @Inject constructor(
         this.team2Config = team2Config
         initializeTeams()
     }
+
+    fun setProfileId(id: Long?) {
+        profileId = id
+        if (id != null) {
+            viewModelScope.launch {
+                statsBeforeBattle = profileRepository.getProfileStatsFlow(id).firstOrNull()
+            }
+        }
+    }
+
 
     init {
         initializeTeams()
@@ -140,41 +154,52 @@ class BattleViewModel @Inject constructor(
 
         val team1Alive = team1.any { it.isAlive }
         val team2Alive = team2.any { it.isAlive }
+
         return when {
             !team1Alive && !team2Alive -> {
                 state = state.copy(
                     winnerMessage = "Ничья! Все пали в бою.",
-                    winnerIsTeam1 = false,
                     battleResultRecorded = true
                 )
+                recordBattleResult(isWin = false, isDraw = true)
                 true
             }
             !team1Alive -> {
                 state = state.copy(
                     winnerMessage = "Команда 2 победила!",
-                    winnerIsTeam1 = false,
                     battleResultRecorded = true
                 )
-                recordBattleResult(false)
+                recordBattleResult(isWin = false, isDraw = false)
                 true
             }
             !team2Alive -> {
                 state = state.copy(
                     winnerMessage = "Команда 1 победила!",
-                    winnerIsTeam1 = true,
                     battleResultRecorded = true
                 )
-                recordBattleResult(true)
+                recordBattleResult(isWin = true, isDraw = false)
                 true
             }
             else -> false
         }
     }
 
-    private fun recordBattleResult(won: Boolean) {
+    private fun recordBattleResult(isWin: Boolean, isDraw: Boolean) {
         val id = profileId ?: return
         viewModelScope.launch {
-            profileRepository.recordBattleResult(id, won)
+            val delta = StatsDelta(
+                wins = if (isWin) 1 else 0,
+                losses = if (!isWin && !isDraw) 1 else 0,
+                total = 1
+            )
+
+            profileRepository.recordBattleResult(id, isWin, isDraw)
+
+            val newStats = profileRepository.getProfileStatsFlow(id).firstOrNull()
+            state = state.copy(
+                statsDelta = delta,
+                profileStats = newStats
+            )
         }
     }
 
@@ -297,7 +322,9 @@ class BattleViewModel @Inject constructor(
             currentTeam2Index = 0,
             isTeam1Turn = true,
             winnerMessage = null,
-            battleLog = ""
+            battleLog = "",
+            battleResultRecorded = false,
+            statsDelta = null
         )
 
         updateUiState()

@@ -85,7 +85,7 @@ class PreparationViewModel @Inject constructor(
     var enemyTeam by mutableStateOf<List<Pair<String, String?>>>(emptyList())
         private set
 
-    var selectedEnemyIndex by mutableStateOf(-1)
+    var selectedPresetName by mutableStateOf<String?>(null)
         private set
 
     var selectedChallengeId by mutableStateOf<String?>(null)
@@ -125,7 +125,7 @@ class PreparationViewModel @Inject constructor(
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val debouncedSearchQuery = _searchQuery
-        .debounce(300)
+        .debounce(500)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     private val _sortType = MutableStateFlow(SortType.BY_NAME_ASC)
@@ -164,6 +164,26 @@ class PreparationViewModel @Inject constructor(
     val snackbarEvents: Flow<String> = _snackbarEvents.receiveAsFlow()
 
     init {
+        viewModelScope.launch {
+            challengesFromDb.collect { challenges ->
+                if (selectedChallengeId != null && challenges.none { it.id == selectedChallengeId }) {
+                    selectedChallengeId = null
+                    enemyTeam = emptyList()
+                    updateUiState()
+                }
+            }
+        }
+        viewModelScope.launch {
+            favoriteTeamsState.collect { favorites ->
+                val selectedId = _uiState.value.selectedFavoriteTeamId
+                if (selectedId != null && favorites.none { it.id == selectedId }) {
+                    _uiState.update { it.copy(selectedFavoriteTeamId = null) }
+                    enemyTeam = emptyList()
+                    updateUiState()
+                }
+            }
+        }
+
         updateLastUpdatedText()
         syncData()
     }
@@ -176,7 +196,7 @@ class PreparationViewModel @Inject constructor(
                     when (sort) {
                         SortType.BY_NAME_ASC -> list.sortedBy { it.name }
                         SortType.BY_NAME_DESC -> list.sortedByDescending { it.name }
-                        SortType.BY_DATE_NEWEST -> list  // уже отсортированы по дате из БД
+                        SortType.BY_DATE_NEWEST -> list
                         SortType.BY_DATE_OLDEST -> list.reversed()
                     }
                 }
@@ -191,8 +211,8 @@ class PreparationViewModel @Inject constructor(
                     when (sort) {
                         SortType.BY_NAME_ASC -> list.sortedBy { it.name }
                         SortType.BY_NAME_DESC -> list.sortedByDescending { it.name }
-                        SortType.BY_DATE_NEWEST -> list  // можно добавить поле createdAt
-                        SortType.BY_DATE_OLDEST -> list.reversed()
+                        SortType.BY_DATE_NEWEST -> list.sortedByDescending { it.createdAt }
+                        SortType.BY_DATE_OLDEST -> list.sortedBy { it.createdAt }
                     }
                 }
         }
@@ -200,7 +220,7 @@ class PreparationViewModel @Inject constructor(
 
     val filteredPresets: StateFlow<List<TeamConfig>> =
         combine(
-            MutableStateFlow(presetTeams),  // оборачиваем в Flow
+            MutableStateFlow(presetTeams),
             debouncedSearchQuery,
             _sortType
         ) { presets, query, sort ->
@@ -220,12 +240,22 @@ class PreparationViewModel @Inject constructor(
         viewModelScope.launch {
             val timestamp = repository.getLastUpdateTime()
             val text = if (timestamp != null && timestamp > 0) {
-                SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
-                    .format(Date(timestamp))
+                formatRelativeTime(timestamp)
             } else {
                 "Данные не загружались"
             }
             _uiState.update { it.copy(lastUpdatedText = text) }
+        }
+    }
+
+    private fun formatRelativeTime(timestamp: Long): String {
+        val now = System.currentTimeMillis()
+        val diff = now - timestamp
+        return when {
+            diff < 60_000 -> "Только что"
+            diff < 3_600_000 -> "${diff / 60_000} мин назад"
+            diff < 86_400_000 -> "${diff / 3_600_000} ч назад"
+            else -> SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(timestamp))
         }
     }
 
@@ -235,7 +265,7 @@ class PreparationViewModel @Inject constructor(
                 playerSlots = playerSlots,
                 presetTeams = presetTeams,
                 currentMode = currentMode,
-                selectedEnemyIndex = selectedEnemyIndex,
+                selectedPresetName = selectedPresetName,
                 selectedChallengeId = selectedChallengeId,
                 canStartBattle = enemyTeam.isNotEmpty(),
                 filter = _filterFlow.value
@@ -315,24 +345,6 @@ class PreparationViewModel @Inject constructor(
         _uiState.update { it.copy(sortType = sort) }
     }
 
-
-    private var autoSyncJob: Job? = null
-
-    fun startAutoSync() {
-        autoSyncJob?.cancel()
-        autoSyncJob = viewModelScope.launch {
-            while (isActive) {
-                delay(60_000)
-                syncData()
-            }
-        }
-    }
-
-    fun stopAutoSync() {
-        autoSyncJob?.cancel()
-        autoSyncJob = null
-    }
-
     fun syncData() {
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true, syncError = null) }
@@ -409,7 +421,7 @@ class PreparationViewModel @Inject constructor(
         if (currentMode != mode) {
             currentMode = mode
             enemyTeam = emptyList()
-            selectedEnemyIndex = -1
+            selectedPresetName = null
             selectedChallengeId = null
             _uiState.update { it.copy(selectedFavoriteTeamId = null) }
             updateUiState()
@@ -432,19 +444,21 @@ class PreparationViewModel @Inject constructor(
             member.heroClass to finalName
         }
         enemyTeam = mappedTeam
-        selectedEnemyIndex = -1
+        selectedPresetName = null
         _uiState.update { it.copy(selectedFavoriteTeamId = null) }
         updateUiState()
     }
 
-    fun selectPresetTeam(index: Int) {
-        if (index in presetTeams.indices) {
-            selectedEnemyIndex = index
-            selectedChallengeId = null
-            enemyTeam = presetTeams[index].members
-            _uiState.update { it.copy(selectedFavoriteTeamId = null) }
-            updateUiState()
+    fun selectPresetTeam(preset: TeamConfig) {
+        selectedPresetName = preset.name
+        selectedChallengeId = null
+        enemyTeam = preset.members
+        _uiState.update {
+            it.copy(
+                selectedFavoriteTeamId = null
+            )
         }
+        updateUiState()
     }
 
     fun updateSlotType(index: Int, newType: String) {

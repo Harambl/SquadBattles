@@ -32,8 +32,6 @@ class ChallengeRepository @Inject constructor(
             try {
                 val response = api.getChallenges()
 
-                val baseTimestamp = System.currentTimeMillis()
-
                 val localChallenges = response.challenges.mapIndexed { index, challenge ->
                     ChallengeWithMembers(
                         challenge = ChallengeEntity(
@@ -41,7 +39,7 @@ class ChallengeRepository @Inject constructor(
                             name = challenge.name,
                             type = challenge.type.name,
                             description = challenge.description,
-                            lastUpdated = baseTimestamp + index
+                            lastUpdated = System.currentTimeMillis()
                         ),
                         members = challenge.members.map { member ->
                             ChallengeMemberEntity(

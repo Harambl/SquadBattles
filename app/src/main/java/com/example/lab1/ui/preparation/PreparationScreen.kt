@@ -49,13 +49,11 @@ import com.example.lab1.ui.states.TeamConfig
 @Composable
 fun PreparationScreen(
     state: PreparationUiState,
-    searchQuery: String,
-    sortType: SortType,
     onSlotTypeChange: (Int, String) -> Unit,
     onSlotNameChange: (Int, String) -> Unit,
     onSlotNameRandomize: (Int) -> Unit,
     onModeChange: (BattleMode) -> Unit,
-    onPresetSelect: (Int) -> Unit,
+    onPresetSelect: (TeamConfig) -> Unit,
     onChallengeSelect: (Challenge) -> Unit,
     onFavoriteSelect: (SavedEnemyTeamEntity) -> Unit,
     onToggleFavoriteChallenge: (Challenge) -> Unit,
@@ -67,7 +65,6 @@ fun PreparationScreen(
     onOpenSettingsDialog: () -> Unit,
     onOpenProfileDialog: () -> Unit,
     onSavePreset: () -> Unit,
-    onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -218,8 +215,8 @@ fun PreparationScreen(
                         if (localEnabled) {
                             LocalPresetsContent(
                                 presetTeams = state.presetTeams,
-                                selectedEnemyIndex = state.selectedEnemyIndex,
-                                onSelectEnemy = { onPresetSelect(it) },
+                                selectedPresetName = state.selectedPresetName,
+                                onSelectEnemy = { preset -> onPresetSelect(preset) },
                                 onToggleFavorite = { name, members -> onToggleFavoriteLocal(name, members) }
                             )
                         } else {
@@ -265,18 +262,18 @@ fun PreparationScreen(
 @Composable
 private fun LocalPresetsContent(
     presetTeams: List<TeamConfig>,
-    selectedEnemyIndex: Int,
-    onSelectEnemy: (Int) -> Unit,
+    selectedPresetName: String?,
+    onSelectEnemy: (TeamConfig) -> Unit,
     onToggleFavorite: (String, List<Pair<String, String>>) -> Unit
 ) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(presetTeams) { index, preset ->
-            val isSelected = index == selectedEnemyIndex
+        items(presetTeams) { preset ->
+            val isSelected = preset.name == selectedPresetName
             Card(
-                onClick = { onSelectEnemy(index) },
+                onClick = { onSelectEnemy(preset) },
                 colors = if (isSelected)
                     CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 else

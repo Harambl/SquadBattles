@@ -17,7 +17,8 @@ data class SavedEnemyTeamEntity(
     val member2Type: String,
     val member2Name: String?,
     val member3Type: String,
-    val member3Name: String?
+    val member3Name: String?,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "profiles")
@@ -49,7 +50,8 @@ data class CustomPresetEntity(
     val member2Type: String,
     val member2Name: String,
     val member3Type: String,
-    val member3Name: String
+    val member3Name: String,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 data class ProfileWithActivePreset(

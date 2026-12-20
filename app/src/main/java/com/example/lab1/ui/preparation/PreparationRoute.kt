@@ -14,6 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 
 
 @Composable
@@ -38,7 +39,10 @@ fun PreparationRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.startAutoSync()
+            while (true) {
+                delay(60_000)
+                viewModel.syncData()
+            }
         }
     }
 
@@ -106,13 +110,11 @@ fun PreparationRoute(
                 profileStats = profileStats,
                 sortType = sortType
             ),
-            searchQuery = searchQuery,
-            sortType = sortType,
             onSlotTypeChange = { index, type -> viewModel.updateSlotType(index, type) },
             onSlotNameChange = { index, name -> viewModel.updateSlotName(index, name) },
             onSlotNameRandomize = { index -> viewModel.randomizeSlotName(index) },
             onModeChange = { mode -> viewModel.switchMode(mode) },
-            onPresetSelect = { index -> viewModel.selectPresetTeam(index) },
+            onPresetSelect = { preset -> viewModel.selectPresetTeam(preset) },
             onChallengeSelect = { challenge -> viewModel.selectChallenge(challenge) },
             onFavoriteSelect = { team -> viewModel.selectFavoriteTeam(team) },
             onToggleFavoriteChallenge = { challenge -> viewModel.toggleFavoriteChallenge(challenge) },
@@ -126,7 +128,6 @@ fun PreparationRoute(
             onOpenSettingsDialog = { viewModel.showSettingsDialog() },
             onOpenProfileDialog = { viewModel.showProfileDialog() },
             onSavePreset = { viewModel.saveProfilePreset() },
-            onSearchQueryChange = { viewModel.setSearchQuery(it) },
             modifier = Modifier.padding(paddingValues)
         )
     }

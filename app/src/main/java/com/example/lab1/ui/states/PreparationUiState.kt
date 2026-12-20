@@ -12,7 +12,7 @@ data class PreparationUiState(
     val challengesState: List<Challenge> = emptyList(),
     val currentMode: BattleMode = BattleMode.LOCAL,
     val favoriteTeams: List<SavedEnemyTeamEntity> = emptyList(),
-    val selectedEnemyIndex: Int = -1,
+    val selectedPresetName: String? = null,
     val selectedChallengeId: String? = null,
     val selectedFavoriteTeamId: Int? = null,
     val canStartBattle: Boolean = false,

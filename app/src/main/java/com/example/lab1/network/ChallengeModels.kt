@@ -23,7 +23,7 @@ data class Challenge(
     val name: String,
     val type: ChallengeType,
     val description: String,
-    val members: List<ChallengeMember>
+    val members: List<ChallengeMember>,
 )
 
 @Serializable

@@ -30,10 +30,6 @@ class ProfileRepository @Inject constructor(
     fun getCustomPresetsFlow(profileId: Int): Flow<List<CustomPresetEntity>> =
         profileDao.getCustomPresetsFlow(profileId)
 
-    suspend fun setActivePreset(profileId: Long, presetId: Long) {
-        profileDao.setActivePreset(profileId, presetId)
-    }
-
     suspend fun saveActivePreset(
         profileId: Long,
         name: String,
@@ -54,9 +50,12 @@ class ProfileRepository @Inject constructor(
         return presetId
     }
 
-    suspend fun recordBattleResult(profileId: Long, won: Boolean) {
-        if (won) profileDao.incrementWins(profileId)
-        else profileDao.incrementLosses(profileId)
+    suspend fun recordBattleResult(profileId: Long, isWin: Boolean, isDraw: Boolean = false) {
+        when {
+            isWin -> profileDao.incrementWins(profileId)
+            !isDraw -> profileDao.incrementLosses(profileId)
+            else -> profileDao.incrementTotalMatches(profileId)
+        }
     }
 
     fun getProfileStatsFlow(profileId: Long): Flow<ProfileStats?> =
